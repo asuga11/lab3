@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="mn">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lab3 — API Test UI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { padding: 1.5rem; }
+        .entity-card { margin-bottom: 1rem; }
+        pre.response { max-height: 140px; overflow:auto; background:#f8f9fa; padding:0.5rem; }
+        .small-input { width:100px; display:inline-block; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1 class="mb-3">Lab3 API — Simple HTML UI</h1>
+    <p class="text-muted">Энэхүү нүүр хуудас нь таны 5 контроллер (Category, Product, Customer, Order, OrderedProduct)-д тест хийхэд зориулсан энгийн UI байна. API base: <code>http://localhost:8081</code></p>
+
+    <!-- Category -->
+    <div class="card entity-card">
+        <div class="card-header">Category</div>
+        <div class="card-body">
+            <div class="mb-2">
+                <button class="btn btn-sm btn-primary" onclick="loadCategories()">Load Categories</button>
+                <button class="btn btn-sm btn-success" onclick="showCategoryForm()">New Category</button>
+            </div>
+            <div id="categoriesList"></div>
+        </div>
+    </div>
+
+    <!-- Product -->
+    <div class="card entity-card">
+        <div class="card-header">Product</div>
+        <div class="card-body">
+            <div class="mb-2">
+                <button class="btn btn-sm btn-primary" onclick="loadProducts()">Load Products</button>
+                <button class="btn btn-sm btn-success" onclick="showProductForm()">New Product</button>
+            </div>
+            <div id="productsList"></div>
+        </div>
+    </div>
+
+    <!-- Customer -->
+    <div class="card entity-card">
+        <div class="card-header">Customer</div>
+        <div class="card-body">
+            <div class="mb-2">
+                <button class="btn btn-sm btn-primary" onclick="loadCustomers()">Load Customers</button>
+                <button class="btn btn-sm btn-success" onclick="showCustomerForm()">New Customer</button>
+            </div>
+            <div id="customersList"></div>
+        </div>
+    </div>
+
+    <!-- Orders -->
+    <div class="card entity-card">
+        <div class="card-header">Customer Orders</div>
+        <div class="card-body">
+            <div class="mb-2">
+                <button class="btn btn-sm btn-primary" onclick="loadOrders()">Load Orders</button>
+                <button class="btn btn-sm btn-success" onclick="showOrderForm()">New Order</button>
+            </div>
+            <div id="ordersList"></div>
+        </div>
+    </div>
+
+    <!-- OrderedProducts -->
+    <div class="card entity-card">
+        <div class="card-header">Ordered Products (composite id)</div>
+        <div class="card-body">
+            <div class="mb-2">
+                <button class="btn btn-sm btn-primary" onclick="loadOrderedProducts()">Load OrderedProducts</button>
+                <button class="btn btn-sm btn-success" onclick="showOrderedProductForm()">New OrderedProduct</button>
+            </div>
+            <div id="orderedProductsList"></div>
+        </div>
+    </div>
+
+    <hr />
+    <div>Notes: If you run this file directly from filesystem you might need to serve it with a static webserver (e.g. <code>python -m http.server 5500</code>) to avoid CORS/file issues.</div>
+</div>
+
+<!-- Modal form area (single modal reused) -->
+<div class="modal fade" id="entityModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="entityModalTitle">Form</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="entityModalBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const base = 'http://localhost:8081/api';
+    const modal = new bootstrap.Modal(document.getElementById('entityModal'));
+
+    // ---------- Category ----------
+    async function loadCategories(){
+        const res = await fetch(`${base}/categories`);
+        const data = await res.json();
+        const el = document.getElementById('categoriesList');
+        el.innerHTML = renderList(data, ['id','name'], 'categories', renderCategoryActions);
+    }
+    function renderCategoryActions(item){
+        return `<button class="btn btn-sm btn-info me-1" onclick="editCategory(${item.id})">Edit</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteCategory(${item.id})">Delete</button>`;
+    }
+    function showCategoryForm(item={}){
+        document.getElementById('entityModalTitle').innerText = item.id? 'Edit Category' : 'New Category';
+        document.getElementById('entityModalBody').innerHTML = `
+        <div class=\"mb-3\"> <label>Name</label> <input id=\"cat_name\" class=\"form-control\" value=\"${item.name||''}\" /> </div>
+        <div class=\"text-end\"> <button class=\"btn btn-primary\" onclick=\"saveCategory(${item.id||0})\">Save</button> </div>
+      `;
+        modal.show();
+    }
+    async function saveCategory(id){
+        const name = document.getElementById('cat_name').value;
+        const payload = { name };
+        const url = id? `${base}/categories/${id}` : `${base}/categories`;
+        const method = id? 'PUT' : 'POST';
+        const res = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+        if(res.ok){ modal.hide(); loadCategories(); }
+        else alert('Error: ' + res.status);
+    }
+    async function editCategory(id){ const r = await fetch(`${base}/categories/${id}`); showCategoryForm(await r.json()); }
+    async function deleteCategory(id){ if(!confirm('Delete?')) return; const res = await fetch(`${base}/categories/${id}`, {method:'DELETE'}); if(res.status===204) loadCategories(); else alert('Error'); }
+
+    // ---------- Product ----------
+    async function loadProducts(){ const res = await fetch(`${base}/products`); const data = await res.json(); document.getElementById('productsList').innerHTML = renderList(data, ['id','name','price','stockQuantity'], 'products', renderProductActions); }
+    function renderProductActions(item){ return `<button class="btn btn-sm btn-info me-1" onclick="editProduct(${item.id})">Edit</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteProduct(${item.id})">Delete</button>`; }
+    function showProductForm(item={}){
+        document.getElementById('entityModalTitle').innerText = item.id? 'Edit Product' : 'New Product';
+        document.getElementById('entityModalBody').innerHTML = `
+        <div class=\"row g-2\">
+          <div class=\"col-6\"><label>Name</label><input id=\"prod_name\" class=\"form-control\" value=\"${item.name||''}\" /></div>
+          <div class=\"col-3\"><label>Price</label><input id=\"prod_price\" type=\"number\" class=\"form-control\" value=\"${item.price||0}\" /></div>
+          <div class=\"col-3\"><label>Stock</label><input id=\"prod_stock\" type=\"number\" class=\"form-control\" value=\"${item.stockQuantity||0}\" /></div>
+        </div>
+        <div class=\"mt-2\"><label>Category ID</label><input id=\"prod_cat\" class=\"form-control small-input\" value=\"${item.category? item.category.id : (item.categoryId||'') }\" /></div>
+        <div class=\"mt-2 text-end\"><button class=\"btn btn-primary\" onclick=\"saveProduct(${item.id||0})\">Save</button></div>
+      `;
+        modal.show();
+    }
+    async function saveProduct(id){
+        const payload = { name: document.getElementById('prod_name').value, description:'', price: parseFloat(document.getElementById('prod_price').value)||0, stockQuantity: parseInt(document.getElementById('prod_stock').value)||0, category: { id: parseInt(document.getElementById('prod_cat').value)||null } };
+        const url = id? `${base}/products/${id}` : `${base}/products`;
+        const method = id? 'PUT' : 'POST';
+        const res = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+        if(res.ok){ modal.hide(); loadProducts(); } else { alert('Error: '+res.status); }
+    }
+    async function editProduct(id){ const r = await fetch(`${base}/products/${id}`); showProductForm(await r.json()); }
+    async function deleteProduct(id){ if(!confirm('Delete?')) return; const res = await fetch(`${base}/products/${id}`, {method:'DELETE'}); if(res.status===204) loadProducts(); else alert('Error'); }
+
+    // ---------- Customer ----------
+    async function loadCustomers(){ const res = await fetch(`${base}/customers`); const data = await res.json(); document.getElementById('customersList').innerHTML = renderList(data, ['id','firstName','lastName','email'], 'customers', renderCustomerActions); }
+    function renderCustomerActions(item){ return `<button class="btn btn-sm btn-info me-1" onclick="editCustomer(${item.id})">Edit</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteCustomer(${item.id})">Delete</button>`; }
+    function showCustomerForm(item={}){ document.getElementById('entityModalTitle').innerText = item.id? 'Edit Customer' : 'New Customer'; document.getElementById('entityModalBody').innerHTML = `
+        <div class=\"row g-2\"><div class=\"col-6\"><label>First name</label><input id=\"cust_fname\" class=\"form-control\" value=\"${item.firstName||''}\" /></div>
+        <div class=\"col-6\"><label>Last name</label><input id=\"cust_lname\" class=\"form-control\" value=\"${item.lastName||''}\" /></div></div>
+        <div class=\"mt-2\"><label>Email</label><input id=\"cust_email\" class=\"form-control\" value=\"${item.email||''}\"/></div>
+        <div class=\"mt-2 text-end\"><button class=\"btn btn-primary\" onclick=\"saveCustomer(${item.id||0})\">Save</button></div>
+      `; modal.show(); }
+    async function saveCustomer(id){ const payload = { firstName: document.getElementById('cust_fname').value, lastName: document.getElementById('cust_lname').value, email: document.getElementById('cust_email').value }; const url = id? `${base}/customers/${id}` : `${base}/customers`; const method = id? 'PUT' : 'POST'; const res = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)}); if(res.ok){ modal.hide(); loadCustomers(); } else alert('Error: '+res.status); }
+    async function editCustomer(id){ const r = await fetch(`${base}/customers/${id}`); showCustomerForm(await r.json()); }
+    async function deleteCustomer(id){ if(!confirm('Delete?')) return; const res = await fetch(`${base}/customers/${id}`, {method:'DELETE'}); if(res.status===204) loadCustomers(); else alert('Error'); }
+
+    // ---------- Orders ----------
+    async function loadOrders(){ const res = await fetch(`${base}/orders`); const data = await res.json(); document.getElementById('ordersList').innerHTML = renderList(data, ['id','customerId','orderDate','status','totalAmount'], 'orders', renderOrderActions); }
+    function renderOrderActions(item){ return `<button class="btn btn-sm btn-info me-1" onclick="editOrder(${item.id})">Edit</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteOrder(${item.id})">Delete</button>`; }
+    function showOrderForm(item={}){ document.getElementById('entityModalTitle').innerText = item.id? 'Edit Order' : 'New Order'; document.getElementById('entityModalBody').innerHTML = `
+        <div class=\"row g-2\"><div class=\"col-4\"><label>Customer ID</label><input id=\"ord_cust\" class=\"form-control small-input\" value=\"${item.customerId||''}\"/></div>
+        <div class=\"col-4\"><label>Order Date</label><input id=\"ord_date\" type=\"datetime-local\" class=\"form-control\" value=\"${item.orderDate? item.orderDate.replace('Z','') : ''}\"/></div>
+        <div class=\"col-4\"><label>Status</label><input id=\"ord_status\" class=\"form-control\" value=\"${item.status||'NEW'}\"/></div></div>
+        <div class=\"mt-2\"><label>Total</label><input id=\"ord_total\" type=\"number\" class=\"form-control small-input\" value=\"${item.totalAmount||0}\"/></div>
+        <div class=\"mt-2 text-end\"><button class=\"btn btn-primary\" onclick=\"saveOrder(${item.id||0})\">Save</button></div>
+      `; modal.show(); }
+    async function saveOrder(id){ const payload = { customerId: parseInt(document.getElementById('ord_cust').value)||null, orderDate: document.getElementById('ord_date').value, status: document.getElementById('ord_status').value, totalAmount: parseFloat(document.getElementById('ord_total').value)||0 }; const url = id? `${base}/orders/${id}` : `${base}/orders`; const method = id? 'PUT' : 'POST'; const res = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)}); if(res.ok){ modal.hide(); loadOrders(); } else alert('Error: '+res.status); }
+    async function editOrder(id){ const r = await fetch(`${base}/orders/${id}`); showOrderForm(await r.json()); }
+    async function deleteOrder(id){ if(!confirm('Delete?')) return; const res = await fetch(`${base}/orders/${id}`, {method:'DELETE'}); if(res.status===204) loadOrders(); else alert('Error'); }
+
+    // ---------- OrderedProduct (composite) ----------
+    async function loadOrderedProducts(){ const res = await fetch(`${base}/ordered-products`); const data = await res.json(); document.getElementById('orderedProductsList').innerHTML = renderList(data, ['id','quantity','price'], 'orderedproducts', renderOrderedProductActions); }
+    function renderOrderedProductActions(item){ const orderId = item.id?.customerOrderId || item.id?.customerOrder?.id; const productId = item.id?.productId || item.id?.product?.id; return `<button class="btn btn-sm btn-info me-1" onclick="editOrderedProduct(${orderId},${productId})">Edit</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteOrderedProduct(${orderId},${productId})">Delete</button>`; }
+    function showOrderedProductForm(item={}){ document.getElementById('entityModalTitle').innerText = item.id? 'Edit OrderedProduct' : 'New OrderedProduct'; document.getElementById('entityModalBody').innerHTML = `
+        <div class=\"row g-2\"><div class=\"col-6\"><label>Order ID</label><input id=\"op_order\" class=\"form-control small-input\" value=\"${item.id?.customerOrderId || ''}\"/></div>
+        <div class=\"col-6\"><label>Product ID</label><input id=\"op_product\" class=\"form-control small-input\" value=\"${item.id?.productId || ''}\"/></div></div>
+        <div class=\"mt-2\"><label>Quantity</label><input id=\"op_qty\" type=\"number\" class=\"form-control small-input\" value=\"${item.quantity||1}\"/></div>
+        <div class=\"mt-2\"><label>Price</label><input id=\"op_price\" type=\"number\" class=\"form-control small-input\" value=\"${item.price||0}\"/></div>
+        <div class=\"mt-2 text-end\"><button class=\"btn btn-primary\" onclick=\"saveOrderedProduct(${item.id? (item.id.customerOrderId||0) : 0}, ${item.id? (item.id.productId||0) : 0})\">Save</button></div>
+      `; modal.show(); }
+    async function saveOrderedProduct(orderIdArg, productIdArg){ const payload = { id: { customerOrderId: parseInt(document.getElementById('op_order').value), productId: parseInt(document.getElementById('op_product').value) }, quantity: parseInt(document.getElementById('op_qty').value)||1, price: parseFloat(document.getElementById('op_price').value)||0 };
+        // If composite IDs provided, try PUT; otherwise POST
+        const isUpdate = orderIdArg && productIdArg;
+        const url = isUpdate ? `${base}/ordered-products` : `${base}/ordered-products`;
+        const method = isUpdate ? 'PUT' : 'POST';
+        const res = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+        if(res.ok){ modal.hide(); loadOrderedProducts(); } else alert('Error: '+res.status);
+    }
+    async function editOrderedProduct(orderId, productId){ const r = await fetch(`${base}/ordered-products/${orderId}/${productId}`); showOrderedProductForm(await r.json()); }
+    async function deleteOrderedProduct(orderId, productId){ if(!confirm('Delete?')) return; const res = await fetch(`${base}/ordered-products/${orderId}/${productId}`, {method:'DELETE'}); if(res.status===204) loadOrderedProducts(); else alert('Error'); }
+
+    // ---------- Helpers ----------
+    function renderList(items, fields, prefix, actionRenderer){
+        if(!items || items.length===0) return '<div class="text-muted">No items</div>';
+        let html = '<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr>';
+        for(const f of fields) html += `<th>${f}</th>`;
+        html += '<th>Actions</th></tr></thead><tbody>';
+        for(const it of items){ html += '<tr>'; for(const f of fields){ let v = getFieldValue(it, f); html += `<td>${escapeHtml(String(v===undefined? '': v))}</td>`;} html += `<td>${actionRenderer(it)}</td></tr>`; }
+        html += '</tbody></table></div>';
+        return html;
+    }
+    function getFieldValue(obj, field){ if(field.includes('.')){ return field.split('.').reduce((o,k)=> o? o[k]: '', obj); } return obj[field]; }
+    function escapeHtml(s){ return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+    // Initial load
+    (function(){ loadCategories(); loadProducts(); loadCustomers(); loadOrders(); loadOrderedProducts(); })();
+</script>
+</body>
+</html>
